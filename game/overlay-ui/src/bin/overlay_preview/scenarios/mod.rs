@@ -19,6 +19,7 @@ pub mod playback_controls;
 pub mod shell;
 
 use egui::Context;
+use overlay_ui::game_menu::TakeControlChoice;
 use overlay_ui::options::OptionsSection;
 use overlay_ui::shell::{
     DisconnectSurface, HitRect, InputCapture, Intent, ModalId, Mode, NativeDialog, Shell, Views,
@@ -364,6 +365,21 @@ pub fn render(
     state.setting_toast_applied = knobs.shell.setting_toast;
     let options_view = (knobs.scenario == ScenarioKind::Shell).then_some(knobs.shell.options);
     let option_lists = (knobs.scenario == ScenarioKind::Shell).then(shell::option_lists);
+    // A replay's menu offers its players to take control of, which the emulated one names after the
+    // two sides of its matchup.
+    let take_control = match playback_view.is_some() {
+        true => vec![
+            TakeControlChoice {
+                player_id: 0,
+                name: "Gabagool".into(),
+            },
+            TakeControlChoice {
+                player_id: 1,
+                name: "Galacsia".into(),
+            },
+        ],
+        false => Vec::new(),
+    };
     let mut views = Views {
         disconnect: disconnect_view.as_ref().map(|view| DisconnectSurface {
             view,
@@ -378,6 +394,7 @@ pub fn render(
         observer: observer_view.as_ref(),
         options: options_view.as_ref(),
         option_lists: option_lists.as_ref(),
+        take_control: &take_control,
     };
 
     // The game draws its own minimap under the overlay and tells the shell where it is, in every
@@ -421,6 +438,8 @@ pub fn render(
             Intent::OpenGameMenu => outcome.open_game_menu = true,
             // The emulated game has no map to have objectives for.
             Intent::OpenObjectives => {}
+            // The emulated replay has no app to start a game in its place.
+            Intent::TakeControl { .. } => {}
             // The emulated game has no settings to write, so a change is only reported: the shell
             // is already showing it, which is what the screen is being looked at for.
             Intent::ChangeSetting(change) => outcome.setting_changes.push(change),

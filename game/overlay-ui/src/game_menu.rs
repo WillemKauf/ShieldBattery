@@ -63,6 +63,14 @@ pub enum PauseControl {
     Resume,
 }
 
+/// A player of a replay the viewer can take control of from where the replay is.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TakeControlChoice {
+    /// The player's id in the replay.
+    pub player_id: u8,
+    pub name: String,
+}
+
 /// What the player asked the menu for this frame.
 #[derive(Default)]
 pub struct GameMenuOutcome {
@@ -80,21 +88,25 @@ pub struct GameMenuOutcome {
     /// Whether the player asked to leave the game: at once in a replay, and by way of the leave
     /// question otherwise (see [`leave_asks_first`]).
     pub leave: bool,
+    /// The replay player the viewer asked to take control of, from where the replay is.
+    pub take_control: Option<u8>,
 }
 
 /// Draws the in-game menu over the game.
 ///
 /// `playing` is whether the client is a player in the game rather than watching it, which decides
 /// whether there are alliances to set. `pause` is what the game offers for pausing, if anything.
+/// `take_control` are the replay's players the viewer can take control of, each offered a button.
 pub fn render_game_menu(
     ctx: &Context,
     game_seconds: u64,
     playing: bool,
     pause: Option<PauseControl>,
+    take_control: &[TakeControlChoice],
 ) -> tiers::DialogResponse<GameMenuOutcome> {
     tiers::tier2_dialog(ctx, Id::new("sb_game_menu"), MENU_WIDTH, |ui| {
         tiers::dialog_header(ui, |ui| draw_header(ui, game_seconds));
-        tiers::dialog_body(ui, |ui| draw_actions(ui, playing, pause))
+        tiers::dialog_body(ui, |ui| draw_actions(ui, playing, pause, take_control))
     })
 }
 
@@ -134,8 +146,14 @@ fn draw_clock(ui: &mut Ui, game_seconds: u64) {
 
 /// The stack of things that can be done from here, in SC:R's order: Options first, then alliances
 /// and chat, the mission objectives, pausing, then leaving, with the way back to the game at the
-/// bottom where SC:R keeps it.
-fn draw_actions(ui: &mut Ui, playing: bool, pause: Option<PauseControl>) -> GameMenuOutcome {
+/// bottom where SC:R keeps it. Taking control of a replay's players, which SC:R has no button
+/// for, comes before leaving, since it leaves the replay too.
+fn draw_actions(
+    ui: &mut Ui,
+    playing: bool,
+    pause: Option<PauseControl>,
+    take_control: &[TakeControlChoice],
+) -> GameMenuOutcome {
     let width = ui.available_width();
     let spec = text::button_label(BUTTON_LABEL_SIZE).with_letter_spacing(BUTTON_TRACKING);
     let size = vec2(width, BUTTON_HEIGHT);
@@ -193,6 +211,18 @@ fn draw_actions(ui: &mut Ui, playing: bool, pause: Option<PauseControl>) -> Game
         widgets::paint_button_kbd(ui, button.rect, PAUSE_KEY);
         if button.clicked() {
             outcome.set_paused = Some(pausing);
+        }
+    }
+    for choice in take_control {
+        ui.add_space(BUTTON_GAP);
+        let label = tr!(
+            "gameMenu.takeControl",
+            "Play as {{name}} from here",
+            name = choice.name.as_str()
+        );
+        let button = widgets::plate_button(ui, &spec, &label, size, ButtonPlate::standard());
+        if button.clicked() {
+            outcome.take_control = Some(choice.player_id);
         }
     }
     ui.add_space(BUTTON_GAP);

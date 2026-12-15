@@ -107,7 +107,8 @@
     "pauseGameLeft_one": "Pause game ({{count}} left)",
     "pauseGameLeft_other": "Pause game ({{count}} left)",
     "resumeGame": "Resume game",
-    "returnToGame": "Return to game"
+    "returnToGame": "Return to game",
+    "takeControl": "Play as {{name}} from here"
   },
   "netstat": {
     "buffer": "Buffer",

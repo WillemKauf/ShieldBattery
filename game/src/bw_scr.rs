@@ -2606,7 +2606,7 @@ impl BwScr {
         }
     }
 
-    unsafe fn center_screen(&self, pos: &bw::Point) {
+    pub unsafe fn center_screen(&self, pos: &bw::Point) {
         unsafe {
             let width = self.game_screen_width_bwpx.resolve();
             let height = self.game_screen_height_bwpx.resolve();
@@ -3771,6 +3771,19 @@ impl BwScr {
                 base.add(2).write_unaligned(saved_draws);
                 self.use_rgb_colors.write(1);
             }
+        }
+    }
+
+    /// Shows the players in `colors` in place of drawn ones, the way replay playback shows the
+    /// colors a replay recorded. A no-op when the `rgb_colors` pointer is null.
+    pub fn set_base_player_colors(&self, colors: &bw::RgbColors) {
+        unsafe {
+            let rgb_ptr = self.rgb_colors.resolve();
+            if rgb_ptr.is_null() {
+                return;
+            }
+            *rgb_ptr = *colors;
+            self.use_rgb_colors.write(1);
         }
     }
 
@@ -6998,6 +7011,17 @@ unsafe fn step_game_logic_hook(
             bw.record_replay_notice();
         }
     }
+    let ret = step_game_logic_frame(bw, param, orig);
+    // A game taking control of a replay simulates the replay's part of it as fast as it can.
+    crate::replay_prefix::fast_forward(bw, || step_game_logic_frame(bw, param, orig), ret)
+}
+
+/// Simulates one frame for [`step_game_logic_hook`].
+unsafe fn step_game_logic_frame(
+    bw: &'static BwScr,
+    param: usize,
+    orig: unsafe extern "C" fn(usize) -> usize,
+) -> usize {
     // Observer / replay UI in SC:R has a bug with toggling player visions:
     // In order to immediately update un/detected sprite to match what players see,
     // BW calls update_detection_status(unit) that in addition to updating sprite
@@ -7020,7 +7044,6 @@ unsafe fn step_game_logic_hook(
     // The state hash's components follow. A live game that rolls back logs each probe frame
     // once it is confirmed instead (see `rollback::desync_evidence`): the state a step leaves
     // here can be a prediction there.
-    #[cfg(debug_assertions)]
     crate::replay_prefix::before_logic_step(bw);
     {
         let game = bw.game();

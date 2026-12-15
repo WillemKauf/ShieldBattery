@@ -134,6 +134,33 @@ export interface GameSetup {
   resultCode?: string
   /** True if the local user is currently restricted from sending messages. */
   isChatRestricted?: boolean
+  /**
+   * The replay a solo game takes control of, if it starts from one rather than from the map. The
+   * game is initialized like the replay's and plays the replay's commands up to `frame`, then the
+   * local user plays the replay's player `playerId` from there.
+   */
+  replayPrefix?: ReplayPrefixSetup
+}
+
+/** Starts a solo game in the state a replay shows at a given frame. */
+export interface ReplayPrefixSetup {
+  /** The path of the replay file. */
+  path: string
+  /** The first frame the game is played live. */
+  frame: number
+  /** The BW player id (slot) of the replay's player the local user plays. */
+  playerId: number
+  /**
+   * The map point, in pixels, to center the view on once the game is live. The player's start
+   * location if not set.
+   */
+  lookAt?: MapPoint
+}
+
+/** A point on the map, in pixels. */
+export interface MapPoint {
+  x: number
+  y: number
 }
 
 /** Configuration info for launching a local game client to play a specific game. */

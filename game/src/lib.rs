@@ -77,10 +77,8 @@ mod offline_cookie;
 mod recurse_checked_mutex;
 mod remembered_buildings;
 mod replay;
-#[cfg(debug_assertions)]
 mod replay_file;
 mod replay_name;
-#[cfg(debug_assertions)]
 mod replay_prefix;
 mod replay_seek;
 mod rollback;
@@ -598,6 +596,12 @@ async fn handle_messages_from_game_thread(
                     }
                     GameThreadMessage::ReportPlayer(report) => {
                         let msg = app_socket::encode_message("/game/reportPlayer", report);
+                        if let Some(msg) = msg {
+                            let _ = ws_send.send(msg).await;
+                        }
+                    }
+                    GameThreadMessage::TakeControl(request) => {
+                        let msg = app_socket::encode_message("/game/takeControl", request);
                         if let Some(msg) = msg {
                             let _ = ws_send.send(msg).await;
                         }

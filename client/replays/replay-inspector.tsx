@@ -127,6 +127,7 @@ export function getReplayActionMenuItems({
   onMoveToRecycleBin,
   reorder,
   sbGameMissing,
+  onTakeControl,
   t,
 }: {
   entry: ReplayLibraryEntry
@@ -148,6 +149,8 @@ export function getReplayActionMenuItems({
    * no game page to open.
    */
   sbGameMissing: boolean
+  /** Present only when the replay can be taken control of (see `TakeControlDialog`). */
+  onTakeControl?: () => void
   t: TFunction
 }): React.ReactNode[] {
   const items: React.ReactNode[] = [
@@ -210,6 +213,21 @@ export function getReplayActionMenuItems({
         onClick={() => {
           closeMenu()
           push(getGameResultsUrl(entry.sbGameId!))
+        }}
+      />,
+    )
+  }
+
+  if (onTakeControl) {
+    items.push(
+      <MenuItem
+        key='take-control'
+        icon={<MaterialIcon icon='sports_esports' />}
+        text={t('replays.library.takeControl', 'Take control…')}
+        testName='replay-take-control'
+        onClick={() => {
+          closeMenu()
+          onTakeControl()
         }}
       />,
     )
@@ -445,6 +463,25 @@ export function ReplayInspector({
   )
 
   const bookmarked = entry.bookmarkedAt !== undefined
+  // Only a ShieldBattery game's replay can be taken control of: the game it records holds the map
+  // and settings a game reproducing it needs.
+  const sbGameId = entry.sbGameId
+  const takeControl =
+    !entry.parseError && sbGameId && map && game && entry.players.some(player => !player.isComputer)
+      ? () =>
+          dispatch(
+            openDialog({
+              type: DialogType.TakeControl,
+              initData: {
+                path: entry.path,
+                sbGameId,
+                durationFrames: entry.durationFrames,
+                players: [...entry.players],
+              },
+            }),
+          )
+      : undefined
+
   const playlistsForEntry =
     entryPlaylists && entryPlaylists.forId === entry.id ? entryPlaylists.list : []
 
@@ -482,6 +519,7 @@ export function ReplayInspector({
                 ? { canMoveUp, canMoveDown, onMoveUp, onMoveDown }
                 : undefined,
             sbGameMissing,
+            onTakeControl: takeControl,
             t,
           })
         }

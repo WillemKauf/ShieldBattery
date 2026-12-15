@@ -233,7 +233,7 @@ pub unsafe fn add_shieldbattery_data(
             .unwrap_or_else(|| 0.into());
         buffer.write_u32::<LE>(user_id.into())?;
     }
-    buffer.write_u16::<LE>(GAME_LOGIC_VERSION)?;
+    buffer.write_u16::<LE>(game_thread::sb_game_logic_version())?;
     buffer.write_u32::<LE>(game_thread::disabled_logic_fixes())?;
     let players = unsafe { bw.players() };
     // SAFETY: the player table is the game's, with a slot for each of the eight player ids.

@@ -369,6 +369,8 @@ pub(super) struct ModalOutcome {
     pub(super) open_objectives: bool,
     /// Whether the player asked to pause the game (`true`) or resume it (`false`).
     pub(super) set_paused: Option<bool>,
+    /// The replay player the viewer asked to take control of.
+    pub(super) take_control: Option<u8>,
     /// What the player did on the alliances screen.
     pub(super) alliances_actions: Vec<AlliancesAction>,
     /// The menu the alliances screen should have open, where that changed.
@@ -431,11 +433,17 @@ pub(super) fn draw_modal(
                 host.game_seconds,
                 host.mode == Mode::Playing,
                 host.pause_control,
+                views.take_control,
             );
             hit_rects.push(HitRect::new(dialog.response.rect));
             let asks_first = leave_asks_first(host.mode == Mode::Replay);
             ModalOutcome {
-                dismissed: dialog.inner.return_to_game || dialog.scrim_clicked,
+                // Taking control leaves the replay, and the menu goes with it rather than staying
+                // up over a game that is on its way out.
+                dismissed: dialog.inner.return_to_game
+                    || dialog.scrim_clicked
+                    || dialog.inner.take_control.is_some(),
+                take_control: dialog.inner.take_control,
                 open_options: dialog.inner.open_options,
                 open_alliances: dialog.inner.open_alliances,
                 open_objectives: dialog.inner.open_objectives,

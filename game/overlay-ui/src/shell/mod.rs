@@ -145,6 +145,9 @@ pub enum Intent {
     ClearSelection,
     /// Move replay playback to this frame.
     Seek(u32),
+    /// Leave the replay for a game that starts where the replay is, with the viewer playing this
+    /// player of it.
+    TakeControl { player_id: u8 },
     /// Center the game's view on this place once the seek asked for just before this lands. Sent
     /// only right behind a `Seek`, for a jump to something that happened somewhere in particular.
     LookAt(observer::MapPoint),
@@ -236,6 +239,9 @@ pub struct Views<'a> {
     /// A host that hands over none of them leaves those rows dimmed and empty, which is what they
     /// honestly are.
     pub option_lists: Option<&'a OptionsLists>,
+    /// The players of a replay the viewer can take control of from where it is, offered on the game
+    /// menu. Empty outside a replay, and for a replay no game can be started from.
+    pub take_control: &'a [crate::game_menu::TakeControlChoice],
 }
 
 /// One screen rect the overlay owns this frame.
@@ -876,6 +882,9 @@ impl Shell {
         }
         if let Some(paused) = outcome.set_paused {
             self.intents.push(Intent::SetPaused(paused));
+        }
+        if let Some(player_id) = outcome.take_control {
+            self.intents.push(Intent::TakeControl { player_id });
         }
     }
 

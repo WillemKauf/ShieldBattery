@@ -1006,6 +1006,9 @@ function setupIpc(localSettings: LocalSettingsManager, scrSettings: ScrSettingsM
     .on('reportPlayer', (gameId, request) => {
       TypedIpcSender.from(mainWindow?.webContents).send('activeGameReportPlayer', gameId, request)
     })
+    .on('takeControl', (gameId, request) => {
+      TypedIpcSender.from(mainWindow?.webContents).send('activeGameTakeControl', gameId, request)
+    })
 
   app.on('will-quit', () => activeGameManager.quitWatchOnlyGamesOnAppExit())
 

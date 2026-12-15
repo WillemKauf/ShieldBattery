@@ -12,6 +12,7 @@ import {
   MatchmakingType,
   PublicMatchmakingRatingChangeJson,
 } from '../../common/matchmaking'
+import { ReplayLibraryPlayer } from '../../common/replays-library'
 import { GameDefaultsPreset } from '../../common/settings/local-settings'
 import { SbUserId } from '../../common/users/sb-user-id'
 import { PunishFromReportOutcome, ReportRole } from '../games/report-punishments'
@@ -81,6 +82,7 @@ export enum DialogType {
   ShieldBatteryHealth = 'shieldBatteryHealth',
   StaffNoteDeleteConfirmation = 'staffNoteDeleteConfirmation',
   StarcraftHealth = 'starcraftHealth',
+  TakeControl = 'takeControl',
   TermsOfService = 'termsOfService',
   TwitchRemoveLiveStreamConfirmation = 'twitchRemoveLiveStreamConfirmation',
 }
@@ -525,6 +527,15 @@ type StaffNoteDeleteConfirmationDialogPayload = BaseDialogPayload<
   }
 >
 type StarcraftHealthDialogPayload = BaseDialogPayload<typeof DialogType.StarcraftHealth>
+type TakeControlDialogPayload = BaseDialogPayload<
+  typeof DialogType.TakeControl,
+  {
+    path: string
+    sbGameId: string
+    durationFrames: number
+    players: ReplayLibraryPlayer[]
+  }
+>
 type TermsOfServiceDialogPayload = BaseDialogPayload<typeof DialogType.TermsOfService>
 type TwitchRemoveLiveStreamConfirmationDialogPayload = BaseDialogPayload<
   typeof DialogType.TwitchRemoveLiveStreamConfirmation,
@@ -600,5 +611,6 @@ export type DialogPayload =
   | ShieldBatteryHealthDialogPayload
   | StaffNoteDeleteConfirmationDialogPayload
   | StarcraftHealthDialogPayload
+  | TakeControlDialogPayload
   | TermsOfServiceDialogPayload
   | TwitchRemoveLiveStreamConfirmationDialogPayload

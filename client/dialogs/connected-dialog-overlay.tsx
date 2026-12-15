@@ -150,6 +150,9 @@ const AcceptableUseDialog = React.lazy(async () => ({
 const PrivacyPolicyDialog = React.lazy(async () => ({
   default: (await import('../policies/policy-displays')).PrivacyPolicyDialog,
 }))
+const TakeControlDialog = React.lazy(async () => ({
+  default: (await import('../replays/take-control-dialog')).TakeControlDialog,
+}))
 const TermsOfServiceDialog = React.lazy(async () => ({
   default: (await import('../policies/policy-displays')).TermsOfServiceDialog,
 }))
@@ -359,6 +362,8 @@ function getDialog(dialogType: DialogType): {
       return { component: StaffNoteDeleteConfirmation }
     case DialogType.StarcraftHealth:
       return { component: StarcraftHealthCheckupDialog }
+    case DialogType.TakeControl:
+      return { component: TakeControlDialog, modal: true }
     case DialogType.TermsOfService:
       return { component: TermsOfServiceDialog }
     case DialogType.TwitchRemoveLiveStreamConfirmation:

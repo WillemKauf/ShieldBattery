@@ -12,7 +12,7 @@ import { DiscordActivity } from './discord-presence'
 import { GameServerRegion, GameServerRegionLatencies } from './game-server-regions'
 import { BattleNetLaunchFailure } from './games/battle-net-launch'
 import { GameDebugInputEvent, GameDebugScreenshot, GameDebugState } from './games/game-debug'
-import { GameLaunchConfig } from './games/game-launch-config'
+import { GameLaunchConfig, MapPoint } from './games/game-launch-config'
 import { ReportedGameStatus } from './games/game-status'
 import { NetcodeV2ServerSetup } from './games/netcode-v2'
 import { GameClientPlayerResult } from './games/results'
@@ -115,6 +115,21 @@ export interface InGameReportRequest {
   reason: InGameReportReason
   /** How far into the game the report was made, in seconds of game time. */
   gameSeconds: number
+}
+
+/**
+ * The viewer of a replay asked, from in game, to take control of one of its players from where the
+ * replay is.
+ */
+export interface InGameTakeControlRequest {
+  /** The replay file being watched. */
+  path: string
+  /** The frame the replay is at, which the new game is played live from. */
+  frame: number
+  /** The replay's player the user plays. */
+  playerId: number
+  /** The map point the replay's view is centered on. */
+  lookAt: MapPoint
 }
 
 /** How filing an `InGameReportRequest` went. */
@@ -569,6 +584,11 @@ interface IpcMainSendables {
    * `activeGameReportResult`.
    */
   activeGameReportPlayer: (gameId: string, request: InGameReportRequest) => void
+  /**
+   * The viewer of the replay `gameId` asked to take control of one of its players. The renderer
+   * starts that game in place of the replay.
+   */
+  activeGameTakeControl: (gameId: string, request: InGameTakeControlRequest) => void
   activeGameStatus: (status: ReportedGameStatus) => void
 
   /** Sent after each region latency sweep completes, with the full region -> latency table. */

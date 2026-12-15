@@ -28,7 +28,12 @@ import {
 } from '../../common/games/game-status'
 import { NetcodeV2ServerSetup, NetcodeV2Setup } from '../../common/games/netcode-v2'
 import { GameClientPlayerResult } from '../../common/games/results'
-import { GameBlockRequestFailure, InGameReportRequest, InGameReportResult } from '../../common/ipc'
+import {
+  GameBlockRequestFailure,
+  InGameReportRequest,
+  InGameReportResult,
+  InGameTakeControlRequest,
+} from '../../common/ipc'
 import { SlotType } from '../../common/lobbies/slot'
 import { DEFAULT_LOCAL_SETTINGS } from '../../common/settings/default-settings'
 import { keepsReplaysAlongsideGames, LocalSettings } from '../../common/settings/local-settings'
@@ -183,6 +188,7 @@ function reportedStatus(game: ActiveGameInfo): ReportedGameStatus {
     extra: game.status?.extra,
     launchErrorKind: game.status?.launchErrorKind,
     isReplay: game.config ? isReplayLaunchConfig(game.config) : false,
+    isLocalOnly: game.config?.setup.replayPrefix !== undefined,
     networkStatus: game.networkStatus,
   }
 }
@@ -236,6 +242,7 @@ export type ActiveGameManagerEvents = {
   replayDiagnosticsRequested: [request: ReplayDiagnosticsRequest]
   setUserBlocked: [gameId: string, userId: SbUserId, blocked: boolean]
   reportPlayer: [gameId: string, request: InGameReportRequest]
+  takeControl: [gameId: string, request: InGameTakeControlRequest]
 }
 
 @singleton()
@@ -1163,6 +1170,20 @@ export class ActiveGameManager extends EventEmitter<ActiveGameManagerEvents> {
     }
 
     this.emit('reportPlayer', gameId, request)
+  }
+
+  /**
+   * Passes on a replay viewer's request to take control of one of the replay's players, naming the
+   * replay file the game was launched with. Only a replay can be taken control of.
+   */
+  handleTakeControl(gameId: string, request: Omit<InGameTakeControlRequest, 'path'>) {
+    const map = this.gameFor(gameId)?.config?.setup.map
+    if (!map || !isReplayMapInfo(map)) {
+      log.warning(`Got takeControl for ${gameId}, which is not a replay being watched`)
+      return
+    }
+
+    this.emit('takeControl', gameId, { ...request, path: map.path })
   }
 
   reportResult(gameId: string, result: InGameReportResult) {

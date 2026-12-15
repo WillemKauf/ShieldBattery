@@ -14,7 +14,7 @@
 //! - the players' names, `PLAYER_NAMES_LENGTH` bytes
 //! - named sections to the end of the file, each a `u32` id, a `u32` length and that many bytes.
 //!   Most hold a section as described above; ShieldBattery's own (`replay::SECTION_ID`) holds its
-//!   data uncompressed.
+//!   data uncompressed. `CCLR` holds the players' colors, `bw::RgbColors` as the game showed them.
 //!
 //! Replays from before 1.18 use another format and are refused.
 
@@ -29,6 +29,8 @@ const REPLAY_ID: &[u8; 4] = b"seRS";
 const CHUNK_SIZE: usize = 0x2000;
 const HEADER_LENGTH: usize = std::mem::size_of::<bw::ReplayHeader>();
 const PLAYER_NAMES_LENGTH: usize = 0x300;
+const COLORS_SECTION_ID: u32 = u32::from_le_bytes(*b"CCLR");
+const COLORS_LENGTH: usize = std::mem::size_of::<bw::RgbColors>();
 /// Larger than any real replay's command or map data, so that a damaged length can't make the
 /// reader allocate without bound.
 const MAX_SECTION_LENGTH: usize = 64 * 1024 * 1024;
@@ -59,6 +61,10 @@ pub struct ReplayFile {
     header: Vec<u8>,
     /// The command data, in the format `ReplayData` holds it during playback.
     pub commands: Vec<u8>,
+    /// The ShieldBattery section's bytes, if the replay is of a ShieldBattery game.
+    pub shieldbattery: Option<Vec<u8>>,
+    /// The players' colors as the game showed them, if the replay recorded them.
+    pub colors: Option<bw::RgbColors>,
 }
 
 impl ReplayFile {
@@ -66,6 +72,11 @@ impl ReplayFile {
         // SAFETY: `header` holds exactly `HEADER_LENGTH` bytes (checked when read), and
         // `ReplayHeader` is a packed struct of plain integers and arrays, valid for any bytes.
         unsafe { std::ptr::read_unaligned(self.header.as_ptr() as *const bw::ReplayHeader) }
+    }
+
+    /// The header's player table, copied out of the packed header.
+    pub fn players(&self) -> [bw::Player; 0xc] {
+        self.header().players
     }
 
     /// The seed the game was initialized with, which the lobby init command in the header holds.
@@ -86,14 +97,30 @@ pub fn read(file: &[u8]) -> Result<ReplayFile, ReplayFileError> {
     let commands = reader.length_and_section("commands")?;
     let _map = reader.length_and_section("map")?;
     let _player_names = reader.section("player names", PLAYER_NAMES_LENGTH)?;
-    // Nothing reads the named sections yet; walking them checks that the file ends where its
-    // last one does.
+    // Walking every named section checks that the file ends where its last one does.
+    let mut shieldbattery = None;
+    let mut colors = None;
     while !reader.data.is_empty() {
-        let _id = reader.u32("named section id")?;
+        let id = reader.u32("named section id")?;
         let length = reader.u32("named section length")? as usize;
-        reader.bytes("named section", length)?;
+        let data = reader.bytes("named section", length)?;
+        if id == crate::replay::SECTION_ID {
+            shieldbattery = Some(data.to_vec());
+        } else if id == COLORS_SECTION_ID {
+            let bytes = Reader { data }.section("colors", COLORS_LENGTH)?;
+            let mut out: bw::RgbColors = [[0.0; 4]; 12];
+            for (value, bytes) in out.iter_mut().flatten().zip(bytes.as_chunks::<4>().0) {
+                *value = f32::from_le_bytes(*bytes);
+            }
+            colors = Some(out);
+        }
     }
-    Ok(ReplayFile { header, commands })
+    Ok(ReplayFile {
+        header,
+        commands,
+        shieldbattery,
+        colors,
+    })
 }
 
 struct Reader<'a> {
@@ -214,6 +241,26 @@ mod tests {
         let file = read(&replay(&header, &commands)).unwrap();
         assert_eq!(file.seed(), 0x1234_5678);
         assert_eq!(file.commands, commands);
+    }
+
+    #[test]
+    fn reads_colors() {
+        let mut file = replay(&[0; HEADER_LENGTH], &[0; 0x10]);
+        let colors: bw::RgbColors = std::array::from_fn(|i| [i as f32 / 12.0, 0.25, 0.5, 1.0]);
+        let bytes = colors
+            .iter()
+            .flatten()
+            .flat_map(|x| x.to_le_bytes())
+            .collect::<Vec<_>>();
+        let mut section = Vec::new();
+        write_section(&mut section, &bytes);
+        file.extend_from_slice(&COLORS_SECTION_ID.to_le_bytes());
+        file.write_u32::<LittleEndian>(section.len() as u32)
+            .unwrap();
+        file.extend_from_slice(&section);
+        let file = read(&file).unwrap();
+        assert_eq!(file.colors, Some(colors));
+        assert_eq!(file.shieldbattery.as_deref(), Some(&[1, 2, 3][..]));
     }
 
     #[test]

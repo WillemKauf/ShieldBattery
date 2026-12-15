@@ -11,11 +11,47 @@ not been tested yet, and the first experiment to run. Read the repo's `AGENTS.md
 ## Status
 
 - Phase 0's DLL side is written: `game/src/replay_file.rs` reads a `.rep` file, and
-  `game/src/replay_prefix.rs` is the debug-only prefix mode described in step 3 below. It has not
-  been run in a game yet.
+  `game/src/replay_prefix.rs` runs a replay's commands as the prefix of a live game.
+- **Phase 0 passed once** (x64 debug DLL, Challenger, Terran human against a Zerg computer). The
+  recorded game ran 2356 frames with selections, right-click orders, a stop and SCV training
+  between frames 429 and 2172. A live game prefixed to frame 2000 logged the same `Sync probe:`
+  lines as the replay at every probe frame from 0 to 1920; at 2160 they differed only because the
+  original's SCV training at frame 2134 came after the prefix. The player tables matched slot for
+  slot. The local player's automatic commands during the prefix (two 82-byte blocks) were dropped.
+  Not covered yet: longer games, x86, players who leave during the prefix, and more than one human.
 - The replay file layout below was checked against 51 SC:R replays (32 of them ShieldBattery
   games): every one parses to its last byte with it.
-- Next step: steps 1, 2, 4 and 5 of [Phase 0](#phase-0-the-determinism-experiment), on Windows.
+- **Phase 1 works end to end** (x64 debug DLL, the same Challenger replay). The replay inspector's
+  menu has "Take control…", whose dialog picks a human player and a time. Starting it launches a
+  live game that fast-forwards through the replay's commands to that frame (1152 frames took about
+  0.4 s) and hands the player over. Its `Sync probe:` lines matched the replay's at every probe
+  frame from 0 to 1200, and an SCV ordered after the handover trained. How it fits together:
+  - The client launches the game locally through `activeGameSetConfig`, like a replay, with
+    `setup.replayPrefix` (`path`, `frame`, `playerId`). The server never hears of it: there's no
+    game record, no status report (`ReportedGameStatus.isLocalOnly`), no result and no replay
+    upload, so it can't count for rankings or match history.
+  - The client lays the slots out in the original lobby's order from its game record, with the
+    user in the slot taken over and everyone else as lobby computers; BW starts the game from that
+    layout like the original did, so random races and computer names come out the same. The DLL
+    then seats the replay's other humans back as humans (with no client, so they idle) and swaps
+    storm ids so the user is storm id 0.
+  - While the prefix runs, the game uses the replay's logic version and disabled fixes from its
+    Sbat section, and writes them to its own replay.
+  - Not covered yet: taking over a player whose storm id isn't 0 (needs a replay with two humans
+    and its game record locally), replays of games played on another machine's database, and
+    leaves in the prefix (skipped, so the leaver stays in and idles).
+- **Taking control from inside a replay works** (same replay). In a ShieldBattery replay the game
+  menu (F10) has a "Play as <name> from here" button for each of its human players. The overlay
+  sends `/game/takeControl` with the frame the replay is at; the app adds the replay's path and
+  passes it to the client (`activeGameTakeControl`), which loads the game record if it has to,
+  closes the replay and starts the take-control game at that frame. Its probes matched the
+  replay's at every probe frame up to the takeover at 2356.
+- **The game looks like the replay did when it goes live.** It shows the colors the replay
+  recorded (its `CCLR` section) rather than drawing its own, its view opens centered where the
+  replay's was when taken over from the game menu, and the replay's chat isn't re-run. Its game id
+  is a UUID, so its own replay gets a ShieldBattery section. Probes still matched up to a takeover
+  at 1955.
+- Next step: [phase 2](#phases), synchronized watching.
 
 ## Phases
 
@@ -172,7 +208,8 @@ frame on both sides for a closer diff.
 - **UMS maps** are out of scope: triggers can change state outside what the snapshot and hash
   cover, and replay seeking already refuses them.
 - **Rankings.** Games started from a replay must not count for ranking, MMR or match history
-  results; they need their own game source/type on the server.
+  results. Solo take-control games never reach the server; networked ones (phase 3) will need their
+  own game source/type there.
 - **Fast-forward speed.** Long games need the prefix to run without rendering; `game/src/replay_seek.rs`
   shows how replay seeking batches BW's own fast-forward within a time budget.
 

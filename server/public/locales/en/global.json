@@ -2826,6 +2826,7 @@
       "sourceTagSb": "SB",
       "sourceTooltipBnet": "Played on Battle.net",
       "sourceTooltipSb": "Played on ShieldBattery",
+      "takeControl": "Take control…",
       "unavailable": "Replay library unavailable",
       "unavailableBody": "Your replays couldn't be loaded right now. Restarting ShieldBattery usually fixes this.",
       "unreadableReplays": "Unreadable replays",
@@ -2849,6 +2850,18 @@
     "replayInfoDialog": {
       "title": "Replay info",
       "watch": "Watch"
+    },
+    "takeControl": {
+      "explanation": "Starts a game in the state the replay shows at the chosen time, with you playing the player you choose. Players no one takes over stand idle, and computers keep playing. The game doesn’t count for results or rankings.",
+      "failureBody": "The game couldn't be started from this replay.",
+      "failureTitle": "Error taking control",
+      "gameName": "Replay take-over",
+      "inGameBody": "A replay can't be taken control of while you're in a game.",
+      "inGameTitle": "Can't take control",
+      "playerLabel": "Player",
+      "start": "Start game",
+      "timeLabel": "Take control at",
+      "title": "Take control"
     },
     "watch": {
       "errorBody": "There was a problem downloading or loading the replay. Please try again later.",

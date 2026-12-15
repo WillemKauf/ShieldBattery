@@ -24,6 +24,7 @@ import { fetchJson } from '../network/fetch'
 import { isFetchError } from '../network/fetch-errors'
 import { makeServerUrl } from '../network/server-url'
 import { addLocalNotification } from '../notifications/action-creators'
+import { takeControlFromWatchedReplay } from '../replays/action-creators'
 import { blockUser, unblockUser } from '../social/action-creators'
 import { gameConnectionAvailable } from '../starcraft/health-state'
 import { updateActiveGame } from './wait-for-active-game'
@@ -121,10 +122,11 @@ export default function ({
         dispatch(openDialog({ type: DialogType.ShieldBatteryHealth }))
       }
 
-      if (status.isReplay) {
+      if (status.isReplay || status.isLocalOnly) {
         // Don't report replay status to the server (because it will error out and result in us
         // quitting the game immediately). We may want to change this at some point, but we'll have
-        // to make the server assign replay IDs in that case.
+        // to make the server assign replay IDs in that case. A game the server doesn't know of
+        // gets the same error.
         return
       }
 
@@ -257,6 +259,9 @@ export default function ({
           reason,
         }),
       )
+    })
+    .on('activeGameTakeControl', (_, gameId, request) => {
+      dispatch(takeControlFromWatchedReplay(gameId, request))
     })
     .on('activeGameSetUserBlocked', (_, gameId, userId, blocked) => {
       const request = blocked ? blockUser : unblockUser

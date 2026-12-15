@@ -447,6 +447,26 @@ pub enum ReportReason {
     AbusiveChat,
 }
 
+/// Asks the app to leave the replay being watched for a game that starts where it is, with the
+/// local user playing one of its players.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeControl {
+    /// The frame the replay is at, which the new game is played live from.
+    pub frame: u32,
+    /// The replay's player the local user plays.
+    pub player_id: u8,
+    /// The map point the replay's view is centered on, for the game to open its view on.
+    pub look_at: MapPoint,
+}
+
+/// A point on the map, in pixels.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct MapPoint {
+    pub x: u16,
+    pub y: u16,
+}
+
 /// Sent by the app once it has filed (or failed to file) a [`ReportPlayer`] request.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -532,6 +552,25 @@ pub struct GameSetupInfo {
     pub game_id: String,
     pub result_code: Option<String>,
     pub is_chat_restricted: Option<bool>,
+    /// The replay a solo game takes control of, if it starts from one rather than from the map.
+    #[serde(default)]
+    pub replay_prefix: Option<ReplayPrefixSetup>,
+}
+
+/// Starts a game from a replay: in the state the replay shows at `frame`, with the local user
+/// playing `player_id`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplayPrefixSetup {
+    pub path: String,
+    /// The first frame the game is played live.
+    pub frame: u32,
+    /// The BW player id (slot) of the replay's player the local user plays.
+    pub player_id: u8,
+    /// The map point to center the view on when the game is played live, in place of the player's
+    /// start location.
+    #[serde(default)]
+    pub look_at: Option<MapPoint>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

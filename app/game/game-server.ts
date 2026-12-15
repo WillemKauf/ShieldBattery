@@ -172,6 +172,30 @@ export class GameServer {
           }
         }
         break
+      case '/game/takeControl':
+        {
+          const { frame, playerId, lookAt } = payload
+          const isCoordinate = (value: unknown) =>
+            typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < 65536
+          if (
+            Number.isSafeInteger(frame) &&
+            frame >= 0 &&
+            Number.isSafeInteger(playerId) &&
+            playerId >= 0 &&
+            playerId < 8 &&
+            isCoordinate(lookAt?.x) &&
+            isCoordinate(lookAt?.y)
+          ) {
+            this.activeGameManager.handleTakeControl(gameId, {
+              frame,
+              playerId,
+              lookAt: { x: lookAt.x, y: lookAt.y },
+            })
+          } else {
+            log.error(`Invalid takeControl payload from game ${gameId}`)
+          }
+        }
+        break
       case '/game/replayUploaded':
         this.activeGameManager.handleReplayUploaded(gameId)
         break

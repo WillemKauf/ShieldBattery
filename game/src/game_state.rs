@@ -162,6 +162,9 @@ quick_error! {
         NetcodeV2SessionInit(msg: String) {
             display("Netcode v2 session could not be established: {}", msg)
         }
+        ReplayPrefix(msg: String) {
+            display("Can't take control of the replay: {}", msg)
+        }
         UnknownGameType(ty: crate::app_messages::GameType, sub: Option<u8>) {
             display("Unknown game type '{:?}', {:?}", ty, sub)
         }
@@ -259,6 +262,15 @@ impl GameState {
                 return future::err(err).boxed();
             }
         };
+
+        if info.replay_prefix.is_some() && (info.is_replay() || self.netcode_v2_setup.is_some()) {
+            let err =
+                GameInitError::ReplayPrefix("only a solo game can start from a replay".into());
+            return future::err(err).boxed();
+        }
+        if let Err(e) = crate::replay_prefix::configure(info.replay_prefix.as_ref()) {
+            return future::err(GameInitError::ReplayPrefix(e)).boxed();
+        }
 
         let info = Arc::new(info);
         // The complete initialization logic is split between the future in this function and
@@ -812,6 +824,7 @@ impl GameState {
                         ums_forces,
                         Some(&storm_id_map),
                     );
+                    crate::replay_prefix::seat_players(bw);
                     // lobby_state 4 is natively reached on the lobby-entry slot-setup record, which
                     // never arrives under this seam; set it directly, then build the id maps and bump
                     // to the state the 0x48 handler requires.
@@ -1195,7 +1208,7 @@ impl GameState {
         match message {
             WindowMove(..) | WindowShown => (),
             ReplaySaved(..) => (),
-            SetUserBlocked { .. } | ReportPlayer(..) => (),
+            SetUserBlocked { .. } | ReportPlayer(..) | TakeControl(..) => (),
             MinimapSettings {
                 color_mode,
                 terrain_hidden,

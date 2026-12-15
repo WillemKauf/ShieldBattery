@@ -109,6 +109,11 @@ export interface ReportedGameStatus {
   launchErrorKind?: GameLaunchErrorKind
   isReplay: boolean
   /**
+   * Whether the game runs without the server knowing of it, as a game that takes control of a
+   * replay does. Its status, like a replay's, is never reported to the server.
+   */
+  isLocalOnly?: boolean
+  /**
    * Which turn transport the game ended up using, reported once via `/game/networkStatus` during
    * game init and carried on every subsequent status report for the game.
    */

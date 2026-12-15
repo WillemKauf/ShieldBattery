@@ -9,6 +9,7 @@ use bw_dat::Unit;
 use bw_dat::dialog::{Control, Dialog};
 use egui::{Color32, Event, Key, PointerButton, Pos2, Rect, Slider, pos2};
 use overlay_ui::end_card::EndCardView;
+use overlay_ui::game_menu::TakeControlChoice;
 use overlay_ui::net_quality::NetQualityView;
 use overlay_ui::observer::{MatchupPlayerView, MatchupView};
 use overlay_ui::options::{OptionsLists, OptionsView, SettingChange};
@@ -943,6 +944,10 @@ impl OverlayState {
             lists.brightness_fullscreen_only = brightness_fullscreen_only;
             *option_lists.lock() = option_lists_view.clone();
         }
+        let take_control_choices = match bw.replay.is_some() && bw.game_started {
+            true => take_control_choices(bw),
+            false => Vec::new(),
+        };
         let mut views = Views {
             disconnect: (!disconnect_view.is_empty()).then(|| DisconnectSurface {
                 view: &disconnect_view,
@@ -957,6 +962,7 @@ impl OverlayState {
             observer: observer_view.as_ref().map(ObserverViewCache::view),
             options: Some(&options_view),
             option_lists: Some(&option_lists_view),
+            take_control: &take_control_choices,
         };
         // Left at its default on a frame the shell doesn't draw, which is a frame that takes none
         // of the player's input and asks nothing of the game.
@@ -1429,6 +1435,22 @@ impl OverlayState {
             Intent::Seek(frame) => {
                 self.last_requested_seek = Some(frame);
                 replay_commands.push(ReplayCommand::Seek { frame });
+            }
+            Intent::TakeControl { player_id } => {
+                if bw.replay.is_some() {
+                    game_thread::send_game_msg_to_async(
+                        game_thread::GameThreadMessage::TakeControl(
+                            crate::app_messages::TakeControl {
+                                frame: bw.game.frame_count(),
+                                player_id,
+                                look_at: crate::app_messages::MapPoint {
+                                    x: (bw.map_view.left + bw.map_view.width / 2) as u16,
+                                    y: (bw.map_view.top + bw.map_view.height / 2) as u16,
+                                },
+                            },
+                        ),
+                    );
+                }
             }
             Intent::LookAt(point) => {
                 self.pending_look_at = self.last_requested_seek.map(|frame| PendingLookAt {
@@ -2167,6 +2189,24 @@ fn replay_players_by_team(bw: &BwVars) -> impl Iterator<Item = (u8, u8)> + use<>
         .collect();
     ordered.sort_unstable();
     ordered.into_iter()
+}
+
+/// The replay's players a game can be started from where the replay is, with the viewer playing
+/// them: the people who played a ShieldBattery game. The computers' moves aren't recorded, so the
+/// replay can't hand one over, and a replay of another game has no record to start a game from.
+fn take_control_choices(bw: &BwVars) -> Vec<TakeControlChoice> {
+    let Some(data) = game_thread::sbat_replay_data() else {
+        return Vec::new();
+    };
+    data.user_ids
+        .iter()
+        .enumerate()
+        .filter(|&(player_id, user_id)| user_id.0 != 0 && is_human_player(bw, player_id))
+        .map(|(player_id, _)| TakeControlChoice {
+            player_id: player_id as u8,
+            name: unsafe { bw::player_name(bw.players.add(player_id)) }.into_owned(),
+        })
+        .collect()
 }
 
 /// Whether this slot is one the game is being played from, as opposed to an empty one or an
