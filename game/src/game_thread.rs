@@ -271,7 +271,10 @@ unsafe fn handle_game_request(request: GameThreadRequestType) {
                 let bw = get_bw();
                 let turn_seq = bw.snet_next_turn_sequence_number();
                 debug!("Doing lobby game init, turn seq = {turn_seq}");
-                bw.do_lobby_game_init(SETUP_INFO.get().unwrap().seed);
+                let seed = SETUP_INFO.get().unwrap().seed;
+                #[cfg(debug_assertions)]
+                let seed = crate::replay_prefix::seed(seed);
+                bw.do_lobby_game_init(seed);
 
                 loop {
                     let sleep_time = until_next_lobby_init_step();
@@ -1025,14 +1028,14 @@ pub fn replay_commands<'a>(
     commands
 }
 
-struct ReplayFrame<'a> {
-    frame: u32,
+pub(crate) struct ReplayFrame<'a> {
+    pub frame: u32,
     // (u8 storm_player, u8 command[...]) pairs repeated.
     // (Command length must be known from the data)
     commands: &'a [u8],
 }
 
-fn replay_next_frame(input: &[u8]) -> Option<(ReplayFrame<'_>, &[u8])> {
+pub(crate) fn replay_next_frame(input: &[u8]) -> Option<(ReplayFrame<'_>, &[u8])> {
     let &commands_len = input.get(4)?;
     let frame = LittleEndian::read_u32(input.get(..4)?);
     let rest = input.get(5..)?;

@@ -77,7 +77,11 @@ mod offline_cookie;
 mod recurse_checked_mutex;
 mod remembered_buildings;
 mod replay;
+#[cfg(debug_assertions)]
+mod replay_file;
 mod replay_name;
+#[cfg(debug_assertions)]
+mod replay_prefix;
 mod replay_seek;
 mod rollback;
 #[cfg(debug_assertions)]

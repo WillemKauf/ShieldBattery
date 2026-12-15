@@ -1,0 +1,186 @@
+# Taking control of a game from a replay
+
+Design notes and a work plan for letting players jump from a replay into a live game at any frame,
+as StarCraft II allows: watch a replay (alone or together), pause at a moment, and play on from
+there with each person controlling a player of their choice.
+
+This document is a handoff. It records what has been established by reading the code, what has
+not been tested yet, and the first experiment to run. Read the repo's `AGENTS.md` and
+`game/AGENTS.md` before working on it.
+
+## Status
+
+- Phase 0's DLL side is written: `game/src/replay_file.rs` reads a `.rep` file, and
+  `game/src/replay_prefix.rs` is the debug-only prefix mode described in step 3 below. It has not
+  been run in a game yet.
+- The replay file layout below was checked against 51 SC:R replays (32 of them ShieldBattery
+  games): every one parses to its last byte with it.
+- Next step: steps 1, 2, 4 and 5 of [Phase 0](#phase-0-the-determinism-experiment), on Windows.
+
+## Phases
+
+0. **Determinism experiment** (debug-only, DLL only): prove a fresh live game, initialized like the
+   original and fed the replay's commands for frames `0..N`, reaches the exact state the replay
+   shows at frame `N`. Everything else depends on this.
+1. **Solo take-control**: from a replay of a ShieldBattery game, take over one player at the current
+   frame and play on against computers. No networking.
+2. **Synchronized watching**: several people watch the same replay in step (play, pause, seek,
+   speed shared through the server). Useful alone, and it provides the session, the invite flow
+   and the agreed frame that multiplayer take-control needs.
+3. **Multiplayer take-control**: from a synchronized session, everyone launches one networked game
+   that fast-forwards to the agreed frame, each person controlling the player they chose.
+
+Phase 2 can start in parallel with phase 0, but the order of 1 and 3 depends on phase 0's result.
+
+## Findings
+
+### The approach: re-simulate, don't transfer state
+
+A rollback snapshot (`game/src/rollback/snapshot.rs`) can't be sent from one process to another:
+the ranges it copies hold heap pointers that are only valid in the process that took them ("no
+pointer rewriting" in `game/src/rollback/mod.rs`). BW is deterministic, so instead every client
+starts a new live game with the original game's initialization and locally simulates frames
+`0..N` with the replay's recorded commands. All clients reach the same state without exchanging
+any of it.
+
+### The seed is already controlled by ShieldBattery
+
+- The server picks every game's seed (`generateSeed` in `server/lib/games/game-loader.ts`) and
+  stores it on the game's config (`seed` in `common/games/configuration.ts`).
+- The DLL receives it in its setup (`seed` in `game/src/app_messages.rs`) and forces it into the
+  game at start: `do_lobby_game_init(seed)` in `game/src/bw_scr.rs`, called from the `StartGame`
+  handler in `game/src/game_thread.rs`.
+- `log_unseeded_replay_recording` in `game/src/game_thread.rs` warns when a saved replay's header
+  doesn't carry the setup's seed.
+- The `rng_seed` global is already resolved through samase_scarf (`game/src/bw_scr/init.rs`), so
+  no new binary analysis is needed for the seed.
+
+### The rest of the initialization is built by the DLL
+
+`setup_slots` in `game/src/game_state.rs` writes BW's player table directly from the server's
+setup: slot order, race (random races are resolved by BW from the seed), team, player type and
+storm id. The server keeps the original game's config, so for a ShieldBattery game the original
+initialization can be recreated exactly. Player names don't affect the simulation.
+
+### Live games and their replays already agree frame for frame
+
+- `game/src/rollback/desync_evidence.rs` relies on it: confirmed live state "plain replay playback
+  reproduces frame for frame".
+- `step_game_logic_hook` in `game/src/bw_scr.rs` logs a `Sync probe:` line every 240 frames
+  (`SYNC_PROBE_INTERVAL`) in live games and replay playback alike, in one format, so a live
+  game's log and its replay's log can be diffed directly. The probe holds RNG words, resources,
+  the trigger timer and the component state hashes (`game/src/rollback/state_hash.rs`).
+- That is the check for phase 0: diff the probe lines of the prefixed live game against the
+  original replay's.
+
+### Running recorded commands is already implemented
+
+- Replay playback reads the command stream in `step_replay_commands` (`game/src/game_thread.rs`),
+  a reimplementation of BW's replay command step. The stream is a sequence of
+  `u32 frame, u8 length, { u8 storm_player, u8 cmd[] }[length]` blocks; a frame with many
+  commands can span several blocks with the same frame number. `replay_next_frame` and
+  `next_command` parse it, using `game_command_lengths`.
+- Each command runs through `process_replay_commands(command, storm_player)` in
+  `game/src/bw_scr.rs`, which sets `command_user`/`unique_command_user` for that player, enables
+  the RNG and calls BW's `process_game_commands` with `1` (already recorded) as its third
+  argument. It also restores the trigger pass a leave forces.
+- `process_injected_game_command` (same file) is the variant for commands made during a live game;
+  its third argument `0` makes BW append the command to the replay being recorded. Use `0` for the
+  prefix commands so the new game's own replay contains them.
+
+### Turns and steps in netcode v2
+
+Every simulation step takes exactly one turn from every slot still in the game, so a slot's k-th
+turn is used by step k on every client (`game/src/netcode_v2/input_table.rs`). A turn's payload is a
+list of game commands. A replay records commands by the frame they ran on, so the commands the
+replay has for frame k are what that player's turn for step k must hold.
+
+### Replay files are not readable from Rust yet
+
+- The DLL only parses ShieldBattery's own replay section (`parse_shieldbattery_data` in
+  `game/src/replay.rs`). In a live game BW has no replay loaded, so the DLL must read the `.rep`
+  file itself.
+- The app parses replays with `@shieldbattery/broodrep`, a WASM package
+  (`app/replay-library/replay-parser.ts`). It isn't on crates.io, and its exports
+  (0.6.0) only return commands parsed into objects, not the raw command bytes BW needs to run them
+  again, so the game crate decodes the file itself (`game/src/replay_file.rs`).
+- SC:R replays (`seRS`) are a series of sections, each a `u32` checksum, a `u32` chunk count and
+  chunks of `u32` length plus data. A chunk holds up to `0x2000` bytes of the section's data and is
+  zlib-compressed when that made it shorter, stored raw otherwise; so a chunk shorter than the data
+  it should hold is compressed. In order: the replay id section (`seRS`); a raw `u32` holding the
+  file offset of the first named section; the header (`bw::ReplayHeader` in `game/src/bw.rs`,
+  `0x279` bytes); a 4-byte section with the command data's length, then the command data; the same
+  for the map; the players' names (`0x300` bytes); then named sections to the end of the file, each
+  a `u32` id, a `u32` length and that many bytes. Most named sections (`SKIN`, `LMTS`, `BFIX`,
+  `CCLR`, `GCFG`) hold a section as above; ShieldBattery's `Sbat` holds its data raw. Pre-1.18
+  replays use PKWare implode instead of zlib and are left unsupported.
+- The header's `save_data_command[1..5]` holds the seed (see `log_unseeded_replay_recording`), and
+  `players` holds the slot table with storm ids, which maps the stream's `storm_player` bytes to
+  slots.
+
+## Phase 0: the determinism experiment
+
+Goal: a fresh live game, prefixed with a replay's commands for frames `0..N`, logs the same
+`Sync probe:` lines as the replay for every probe frame up to `N`.
+
+Use a ShieldBattery game with **one human against computers** (melee, non-UMS map). Such a game
+has no network session, so no netcode changes are needed.
+
+1. **Get a replay.** Play a short game against one or two computers (`verify-app` skill:
+   `sb-app.mjs lobby <N> --computers 1 --start`), issue some commands, leave after a few minutes.
+   Keep its replay and note the lobby setup exactly (map, slot order, races, computers).
+2. **Record the reference.** Play that replay to past frame `N` and keep its game log's
+   `Sync probe:` lines (`%APPDATA%\ShieldBattery-Local\logs\game-<session>.0.log`).
+3. **Add a debug-only prefix mode to the DLL** (behind `#[cfg(debug_assertions)]` and an environment
+   variable, for example `SB_REPLAY_PREFIX=<path to .rep>` and `SB_REPLAY_PREFIX_FRAME=<N>`):
+   - Read the replay file, decode the header and the command stream.
+   - Use the replay header's seed in place of the setup's seed in `do_lobby_game_init`.
+   - After `setup_slots`, log the live player table next to the header's `players`, so any
+     mismatch in slot order, race, type or team shows up at once.
+   - For each step while the frame is below `N`, run that frame's recorded commands through BW's
+     command processor (same mechanics as `process_replay_commands`, third argument `0`), mapping
+     the replay's storm ids to the live game's through the slot tables. Ignore the local player's
+     live input during the prefix. Where in the step the commands must run is the main thing to
+     get right: they have to run where BW processes turns, before the logic step, matching
+     `step_replay_commands`. Check where that hook sits relative to `step_game_logic_hook`.
+   - Running the prefix at normal game speed is fine for this experiment; fast-forwarding comes
+     later.
+4. **Launch the same lobby setup** with the environment variables set and the debug DLL
+   (`node game/gates.mjs --only build`), and let it run past `N`.
+5. **Diff the probes.** Every `Sync probe:` line up to frame `N` must match the replay's exactly.
+   After `N` the game is live, so later lines are expected to differ once the player acts.
+
+If they match, phase 1 is mostly UI and plumbing. If they don't, the first differing component in
+the probe (`rng`, resources, `trigger_timer`, or a hash component) shows where to look. The
+`write_requested_unit_table` debug hooks in `desync_evidence.rs` can dump full unit tables at a
+frame on both sides for a closer diff.
+
+## Known risks and open questions
+
+- **Command order within a frame.** BW runs players' turns in storm-id order. If new humans sit in
+  different storm slots than the original players, two commands of the same frame can run in a
+  different order. Either seat people in the original slots or run the prefix frames in the
+  replay's recorded order (which the experiment does).
+- **Netcode starting at step N** (phase 3). Relays and the input table count turns from 0. Each
+  client can map relay turn `t` to step `N + t`, since every client applies the same offset. Hash
+  reports, the rollback engine's first snapshot and pacing all need to start from `N`.
+- **Players nobody takes over.** After `N` their slots have no client. Something must send them
+  empty turns, or they leave at `N`. Leaving changes the game (a melee player who leaves is
+  defeated), so idle is the safer default. Computers that were computers stay computers.
+- **Replays of other games.** Only ShieldBattery games have a stored config. Others would need
+  their initialization rebuilt from the replay header.
+- **UMS maps** are out of scope: triggers can change state outside what the snapshot and hash
+  cover, and replay seeking already refuses them.
+- **Rankings.** Games started from a replay must not count for ranking, MMR or match history
+  results; they need their own game source/type on the server.
+- **Fast-forward speed.** Long games need the prefix to run without rendering; `game/src/replay_seek.rs`
+  shows how replay seeking batches BW's own fast-forward within a time budget.
+
+## Working conventions for this branch
+
+- Follow `AGENTS.md` and `game/AGENTS.md`: build with `game\build.bat` or `node game/gates.mjs`,
+  keep both architectures working, never add binary analysis to this repo, and keep comments free
+  of references to documents like this one.
+- Commit messages: one short imperative subject line ending with a period, a short body only when
+  needed, and no `Co-Authored-By` or other AI attribution trailers.
+- Push to the fork at `github.com/WillemKauf/ShieldBattery`, not to `ShieldBattery/ShieldBattery`.

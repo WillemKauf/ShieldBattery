@@ -127,6 +127,12 @@ impl BwScr {
                         self.unit_array().map(|units| units.len()),
                         &self.game_command_lengths,
                     );
+                    #[cfg(debug_assertions)]
+                    let slice = crate::replay_prefix::live_commands(
+                        slice,
+                        are_recorded_replay_commands,
+                        &self.game_command_lengths,
+                    );
                     let strip_sync = native_sync_disabled() && !is_replay;
                     let slice: Cow<'_, [u8]> = match strip_sync {
                         true => Cow::Owned(
