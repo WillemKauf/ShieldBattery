@@ -40,6 +40,7 @@ export type NotificationData =
   | GamePointsRefundedNotificationData
   | MatchmakingBanNotificationData
   | LobbyInviteNotificationData
+  | ReplayWatchInviteNotificationData
 
 export interface FriendRequestNotificationData extends BaseNotificationData {
   type: NotificationType.FriendRequest
@@ -168,6 +169,15 @@ export interface LobbyInviteNotificationData extends BaseNotificationData {
 
 type LobbyInviteSearchNotificationData = MakeSearchable<LobbyInviteNotificationData>
 
+export interface ReplayWatchInviteNotificationData extends BaseNotificationData {
+  type: NotificationType.ReplayWatchInvite
+  from: SbUserId
+  sessionId: string
+  gameId: string
+}
+
+type ReplayWatchInviteSearchNotificationData = MakeSearchable<ReplayWatchInviteNotificationData>
+
 /**
  * Notification data type that can be used to retrieve notifications by.
  */
@@ -188,6 +198,7 @@ export type SearchNotificationData =
   | GamePointsRefundedSearchNotificationData
   | MatchmakingBanSearchNotificationData
   | LobbyInviteSearchNotificationData
+  | ReplayWatchInviteSearchNotificationData
   | Record<string, never>
 
 export interface Notification {

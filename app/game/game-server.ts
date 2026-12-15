@@ -196,6 +196,29 @@ export class GameServer {
           }
         }
         break
+      case '/game/replayPlayback':
+        {
+          const { kind, frame, paused, speedIndex, multiplier } = payload ?? {}
+          if (
+            (kind === 'change' || kind === 'seek' || kind === 'position') &&
+            Number.isSafeInteger(frame) &&
+            frame >= 0 &&
+            typeof paused === 'boolean' &&
+            Number.isSafeInteger(speedIndex) &&
+            Number.isSafeInteger(multiplier)
+          ) {
+            this.activeGameManager.handleReplayPlayback(gameId, {
+              kind,
+              frame,
+              paused,
+              speedIndex,
+              multiplier,
+            })
+          } else {
+            log.error(`Invalid replayPlayback payload from game ${gameId}`)
+          }
+        }
+        break
       case '/game/replayUploaded':
         this.activeGameManager.handleReplayUploaded(gameId)
         break

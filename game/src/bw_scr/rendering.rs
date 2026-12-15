@@ -510,6 +510,9 @@ impl BwScr {
                             for command in &overlay_out.replay_commands {
                                 self.send_replay_command(*command);
                             }
+                            if crate::game_thread::is_replay() {
+                                crate::replay_sync::on_frame(self);
+                            }
                             for command in &overlay_out.game_commands {
                                 (self.send_command)(command.as_ptr(), command.len());
                             }
@@ -573,7 +576,7 @@ impl BwScr {
                     move |orig| {
                         // A Shift+Tab press earlier in this frame has already moved the real
                         // color-mode global, but the layer-draw poll runs after the minimap is
-                        // drawn — detect the cycle here first so this frame's dots don't render
+                        // drawn â€” detect the cycle here first so this frame's dots don't render
                         // one mode behind (a one-frame wrong-palette flash). Must happen before
                         // the swap guard exists: applying a mode change writes `rgb_colors`, and
                         // a guard restore after that would clobber it.
@@ -636,8 +639,8 @@ impl BwScr {
                 );
             }
             // SC:R's own lookup asserts that the tileset color-cycling table is non-null and then
-            // reads through the pointer regardless, so any UI built while no terrain is loaded —
-            // between the terrain being freed and the next menu or map load — faults on the null
+            // reads through the pointer regardless, so any UI built while no terrain is loaded â€”
+            // between the terrain being freed and the next menu or map load â€” faults on the null
             // table. Return a palette index without consulting the table in that window instead.
             if let Some(lookup) = self.palette_color_lookup.as_ref() {
                 let address = lookup.find_nearest_palette_color.0 as usize - base;

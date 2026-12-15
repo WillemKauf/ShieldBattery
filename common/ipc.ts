@@ -18,6 +18,7 @@ import { NetcodeV2ServerSetup } from './games/netcode-v2'
 import { GameClientPlayerResult } from './games/results'
 import { SbLobbyId } from './lobbies/sb-lobby-id'
 import { MapDownloadOutcome, MapExtension } from './maps'
+import { ReplayWatchPlayback, ReplayWatchPlaybackChange } from './replay-watch'
 import { ReplayChat } from './replays'
 import {
   ReplayBackfillProgress,
@@ -121,6 +122,15 @@ export interface InGameReportRequest {
  * The viewer of a replay asked, from in game, to take control of one of its players from where the
  * replay is.
  */
+/** How a replay is playing, as its game reported it. */
+export interface InGameReplayPlaybackReport extends ReplayWatchPlayback {
+  /**
+   * `change` for playing, pausing or a speed change and `seek` for a seek, made by the viewer or by
+   * matching others' playback; `position` for the regular report of where the replay is.
+   */
+  kind: 'change' | 'seek' | 'position'
+}
+
 export interface InGameTakeControlRequest {
   /** The replay file being watched. */
   path: string
@@ -154,6 +164,11 @@ interface IpcInvokeables {
    * `activeGameReportPlayer` went.
    */
   activeGameReportResult: (gameId: string, result: InGameReportResult) => void
+  /**
+   * Has the replay `gameId` play the way the others watching it together have it playing (see
+   * `common/replay-watch.ts`).
+   */
+  activeGameReplaySync: (gameId: string, target: ReplayWatchPlaybackChange) => void
   /**
    * Clears the current game config (e.g. cancels a game launch) provided the current game is
    * `gameId`.
@@ -589,6 +604,7 @@ interface IpcMainSendables {
    * starts that game in place of the replay.
    */
   activeGameTakeControl: (gameId: string, request: InGameTakeControlRequest) => void
+  activeGameReplayPlayback: (gameId: string, report: InGameReplayPlaybackReport) => void
   activeGameStatus: (status: ReportedGameStatus) => void
 
   /** Sent after each region latency sweep completes, with the full region -> latency table. */

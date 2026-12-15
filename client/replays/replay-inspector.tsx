@@ -42,6 +42,7 @@ import {
   playersToDisplayTeams,
   shouldShowTeamLabels,
 } from './replay-library-helpers'
+import { watchReplayTogether } from './replay-watch'
 
 const ipcRenderer = new TypedIpcRenderer()
 
@@ -128,6 +129,7 @@ export function getReplayActionMenuItems({
   reorder,
   sbGameMissing,
   onTakeControl,
+  onWatchTogether,
   t,
 }: {
   entry: ReplayLibraryEntry
@@ -151,6 +153,8 @@ export function getReplayActionMenuItems({
   sbGameMissing: boolean
   /** Present only when the replay can be taken control of (see `TakeControlDialog`). */
   onTakeControl?: () => void
+  /** Present only when the replay can be watched together with others (see `replay-watch.ts`). */
+  onWatchTogether?: () => void
   t: TFunction
 }): React.ReactNode[] {
   const items: React.ReactNode[] = [
@@ -228,6 +232,21 @@ export function getReplayActionMenuItems({
         onClick={() => {
           closeMenu()
           onTakeControl()
+        }}
+      />,
+    )
+  }
+
+  if (onWatchTogether) {
+    items.push(
+      <MenuItem
+        key='watch-together'
+        icon={<MaterialIcon icon='live_tv' />}
+        text={t('replays.library.watchTogether', 'Watch together')}
+        testName='replay-watch-together'
+        onClick={() => {
+          closeMenu()
+          onWatchTogether()
         }}
       />,
     )
@@ -520,6 +539,10 @@ export function ReplayInspector({
                 : undefined,
             sbGameMissing,
             onTakeControl: takeControl,
+            onWatchTogether:
+              sbGameId && game && !entry.parseError
+                ? () => dispatch(watchReplayTogether(sbGameId))
+                : undefined,
             t,
           })
         }

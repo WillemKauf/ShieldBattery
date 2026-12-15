@@ -146,6 +146,7 @@ impl BwScr {
                         true => match commands::replay_seek_target(&slice, &self.game_command_lengths)
                         {
                             Some(target) if crate::replay_seek::take_seek_request(self, target) => {
+                                crate::replay_sync::note_seek(self, target);
                                 // Playback tracking reads the commands below, after this strip, so
                                 // without this it would hold back every later seek until its
                                 // timeout.
@@ -207,6 +208,7 @@ impl BwScr {
                             // Live commands of a replay only; see `ReplayPlayback::note_command`.
                             if is_replay && are_recorded_replay_commands == 0 {
                                 self.note_replay_playback_command(command);
+                                crate::replay_sync::note_command(self, command);
                             }
                             match command {
                                 [commands::id::REPLAY_SEEK, rest @ ..] if rest.len() == 4

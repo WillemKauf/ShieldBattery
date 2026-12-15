@@ -2831,7 +2831,8 @@
       "unavailableBody": "Your replays couldn't be loaded right now. Restarting ShieldBattery usually fixes this.",
       "unreadableReplays": "Unreadable replays",
       "viewGamePage": "View game page",
-      "watchReplay": "Watch replay"
+      "watchReplay": "Watch replay",
+      "watchTogether": "Watch together"
     },
     "loading": {
       "dialogTitle": "Loading replay…",
@@ -2866,6 +2867,15 @@
     "watch": {
       "errorBody": "There was a problem downloading or loading the replay. Please try again later.",
       "errorTitle": "Error loading replay"
+    },
+    "watchTogether": {
+      "ended": "The host stopped watching the replay.",
+      "inviteNotification": "<0>{{user}}</0> invited you to watch a replay together.",
+      "joinErrorBody": "The replay could not be joined. The host may have stopped watching it.",
+      "joinErrorTitle": "Couldn't join",
+      "started": "Watching together. Right-click someone to invite them.",
+      "startErrorBody": "This game's replay couldn't be shared. Please try again later.",
+      "startErrorTitle": "Couldn't watch together"
     }
   },
   "rootErrorBoundary": {
@@ -3848,6 +3858,9 @@
       "friendRequestSent": "Friend request sent",
       "inviteToLobby": "Invite to Lobby",
       "inviteToLobbySuccess": "Invited {{user}} to lobby.",
+      "inviteToReplayWatch": "Invite to watch replay",
+      "inviteToReplayWatchError": "Couldn't invite {{user}} to watch the replay.",
+      "inviteToReplayWatchSuccess": "Invited {{user}} to watch the replay.",
       "joinLobby": "Join lobby",
       "loadingUsers": "Loading user…",
       "openAdminPage": "Open admin page",

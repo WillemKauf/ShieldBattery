@@ -30,11 +30,13 @@ import { NetcodeV2ServerSetup, NetcodeV2Setup } from '../../common/games/netcode
 import { GameClientPlayerResult } from '../../common/games/results'
 import {
   GameBlockRequestFailure,
+  InGameReplayPlaybackReport,
   InGameReportRequest,
   InGameReportResult,
   InGameTakeControlRequest,
 } from '../../common/ipc'
 import { SlotType } from '../../common/lobbies/slot'
+import { ReplayWatchPlaybackChange } from '../../common/replay-watch'
 import { DEFAULT_LOCAL_SETTINGS } from '../../common/settings/default-settings'
 import { keepsReplaysAlongsideGames, LocalSettings } from '../../common/settings/local-settings'
 import {
@@ -243,6 +245,7 @@ export type ActiveGameManagerEvents = {
   setUserBlocked: [gameId: string, userId: SbUserId, blocked: boolean]
   reportPlayer: [gameId: string, request: InGameReportRequest]
   takeControl: [gameId: string, request: InGameTakeControlRequest]
+  replayPlayback: [gameId: string, report: InGameReplayPlaybackReport]
 }
 
 @singleton()
@@ -1192,6 +1195,24 @@ export class ActiveGameManager extends EventEmitter<ActiveGameManagerEvents> {
     }
 
     this.emit('gameCommand', gameId, 'reportResult', result)
+  }
+
+  /** Passes on how a replay is playing, for the renderer to share with others watching it. */
+  handleReplayPlayback(gameId: string, report: InGameReplayPlaybackReport) {
+    if (!this.gameFor(gameId)) {
+      return
+    }
+
+    this.emit('replayPlayback', gameId, report)
+  }
+
+  /** Has the replay `gameId` match how others watching it together have it playing. */
+  replaySync(gameId: string, target: ReplayWatchPlaybackChange) {
+    if (!this.gameFor(gameId)) {
+      return
+    }
+
+    this.emit('gameCommand', gameId, 'replaySync', target)
   }
 
   blockRequestFailed(gameId: string, failure: GameBlockRequestFailure) {

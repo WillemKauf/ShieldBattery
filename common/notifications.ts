@@ -55,6 +55,8 @@ export enum NotificationType {
    * locally, by the client.
    */
   BattleNetLaunchFailed = 'battleNetLaunchFailed',
+  /** The user has been invited to watch a game's replay together with others. */
+  ReplayWatchInvite = 'replayWatchInvite',
 }
 
 export type SbNotification =
@@ -78,6 +80,7 @@ export type SbNotification =
   | MatchmakingBanNotification
   | LobbyInviteNotification
   | BattleNetLaunchFailedNotification
+  | ReplayWatchInviteNotification
 
 export interface BaseNotification {
   /**
@@ -231,6 +234,16 @@ export interface LobbyInviteNotification extends BaseNotification {
   type: NotificationType.LobbyInvite
   lobbyId: SbLobbyId
   from: SbUserId
+}
+
+/**
+ * Tells a player they were invited to watch a game's replay together with others.
+ */
+export interface ReplayWatchInviteNotification extends BaseNotification {
+  type: NotificationType.ReplayWatchInvite
+  from: SbUserId
+  sessionId: string
+  gameId: string
 }
 
 /**

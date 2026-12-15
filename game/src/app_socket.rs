@@ -243,6 +243,11 @@ fn handle_app_message(text: String) -> Result<MessageResult, HandleMessageError>
                 failure,
             )))
         }
+        "replaySync" => {
+            let target =
+                serde_json::from_value(payload).context(("Invalid replay sync", &*text))?;
+            Ok(MessageResult::Game(GameStateMessage::ReplaySync(target)))
+        }
         "reportResult" => {
             let result =
                 serde_json::from_value(payload).context(("Invalid report result", &*text))?;

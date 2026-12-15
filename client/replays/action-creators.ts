@@ -88,11 +88,14 @@ export function startReplay({
   path,
   name = 'Replay',
   startFrame,
+  onStarted,
 }: {
   path: string
   name?: string
   /** The frame to seek the replay to as soon as it starts, if not its beginning. */
   startFrame?: number
+  /** Called with the replay's game ID once it's been handed to the app to launch. */
+  onStarted?: (gameId: string) => void
 }): ThunkAction {
   return healthChecked((dispatch, getState) => {
     const { gameClient, settings } = getState()
@@ -135,6 +138,7 @@ export function startReplay({
         setGameConfig({ path, name, startFrame }, self?.user, blockedUsers).then(
           gameId => {
             if (gameId) {
+              onStarted?.(gameId)
               dispatch(openDialog({ type: DialogType.ReplayLoad, initData: { gameId } }))
             }
           },

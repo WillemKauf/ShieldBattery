@@ -81,6 +81,7 @@ mod replay_file;
 mod replay_name;
 mod replay_prefix;
 mod replay_seek;
+mod replay_sync;
 mod rollback;
 #[cfg(debug_assertions)]
 mod rollback_bench;
@@ -602,6 +603,12 @@ async fn handle_messages_from_game_thread(
                     }
                     GameThreadMessage::TakeControl(request) => {
                         let msg = app_socket::encode_message("/game/takeControl", request);
+                        if let Some(msg) = msg {
+                            let _ = ws_send.send(msg).await;
+                        }
+                    }
+                    GameThreadMessage::ReplayPlayback(report) => {
+                        let msg = app_socket::encode_message("/game/replayPlayback", report);
                         if let Some(msg) = msg {
                             let _ = ws_send.send(msg).await;
                         }

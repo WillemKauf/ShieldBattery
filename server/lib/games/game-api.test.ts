@@ -1,4 +1,5 @@
 import { RouterContext } from '@koa/router'
+import { container } from 'tsyringe'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { GameSource } from '../../../common/games/configuration'
 import { GameStatus } from '../../../common/games/game-status'
@@ -8,6 +9,7 @@ import { makeSbUserId } from '../../../common/users/sb-user-id'
 import { insertGameRollbackStats } from '../models/game-rollback-stats'
 import { getUserGameRecord } from '../models/games-users'
 import { recordReplayView } from '../replays/replay-view-models'
+import { ReplayWatchService } from '../replays/replay-watch-service'
 import { FakeClock } from '../time/testing/fake-clock'
 import { GameApi } from './game-api'
 import { GameLifecycleEvents } from './game-lifecycle-events'
@@ -26,6 +28,11 @@ vi.mock('../replays/replay-view-models', () => ({
   recordReplayView: vi.fn(),
   countReplayViewers: vi.fn(),
 }))
+// Nobody is watching a replay together with others in these tests.
+container.register(ReplayWatchService, {
+  useValue: { isWatching: () => false } as unknown as ReplayWatchService,
+})
+
 vi.mock('./game-models', async importOriginal => ({
   ...(await importOriginal<typeof import('./game-models')>()),
   getNetcodeV2Session: vi.fn(),

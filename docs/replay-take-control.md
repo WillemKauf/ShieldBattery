@@ -51,7 +51,24 @@ not been tested yet, and the first experiment to run. Read the repo's `AGENTS.md
   replay's was when taken over from the game menu, and the replay's chat isn't re-run. Its game id
   is a UUID, so its own replay gets a ShieldBattery section. Probes still matched up to a takeover
   at 1955.
-- Next step: [phase 2](#phases), synchronized watching.
+- **Phase 2 works end to end** (two dev clients, the same Challenger replay, a private lobby game
+  the second user wasn't in). "Watch together" in the replay inspector's menu and in a game's
+  context menu starts a session and the host's replay; "Invite to watch replay" in a user's context
+  menu sends an invite notification, and accepting it downloads and starts the replay where the
+  session is. A seek back, a pause and a resume made in either copy reached the other (both stopped
+  at 0:38 with identical stats, then played on within a second of each other), and closing the
+  host's replay ended the session and told the other watcher. How it fits together:
+  - The server keeps sessions in memory (`server/lib/replays/replay-watch-service.ts`) and relays
+    playback over `/replay-watch/:sessionId` (`common/replay-watch.ts`). Being a member grants
+    access to the game's replay, so a private game's replay can be shared with whoever is invited.
+  - Each copy reports what its viewer does to playback, and the host's copy reports where it is
+    every two seconds (`game/src/replay_sync.rs`, `/game/replayPlayback`). The client shares
+    changes and the host's position (`client/replays/replay-watch.ts`); what comes back from the
+    others is sent to the game (`replaySync`), which matches pause and speed and seeks when it has
+    drifted more than about 1.5 s of playback, or to the exact frame for a seek.
+  - Not covered yet: choosing the session's frame to take control from together (phase 3), and
+    joining a session from anywhere but the invite.
+- Next step: [phase 3](#phases), multiplayer take-control.
 
 ## Phases
 

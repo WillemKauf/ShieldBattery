@@ -92,7 +92,7 @@ mod network;
 mod patching;
 mod pe_image;
 mod rendering;
-mod replay_playback;
+pub(crate) mod replay_playback;
 mod replay_save;
 mod replay_skins;
 mod replay_vision_choice;

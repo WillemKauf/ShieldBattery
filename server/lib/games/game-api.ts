@@ -64,6 +64,7 @@ import { generateReplayFilename } from '../replays/replay-filenames'
 import { getAllReplaysForGame, getBestReplayForGame } from '../replays/replay-models'
 import { ReplayService } from '../replays/replay-service'
 import { countReplayViewers, recordReplayView } from '../replays/replay-view-models'
+import { ReplayWatchService } from '../replays/replay-watch-service'
 import ensureLoggedIn from '../session/ensure-logged-in'
 import createThrottle from '../throttle/create-throttle'
 import throttleMiddleware, {
@@ -540,7 +541,10 @@ export class GameApi {
 
     // Check replay access
     const currentUserId = ctx.session?.user?.id
-    const canAccessReplay = canUserAccessReplay(game, currentUserId)
+    // Someone watching the replay with others who can access it is shown it too.
+    const canAccessReplay =
+      canUserAccessReplay(game, currentUserId) ||
+      container.resolve(ReplayWatchService).isWatching(gameId, currentUserId)
 
     let replay: GameReplayInfo | undefined
     let replayViewerCount: number | undefined
@@ -940,7 +944,10 @@ export class GameApi {
 
     const game = await this.gameResultService.retrieveGame(gameId)
     const userId = ctx.session?.user?.id
-    if (!canUserAccessReplay(game, userId)) {
+    if (
+      !canUserAccessReplay(game, userId) &&
+      !container.resolve(ReplayWatchService).isWatching(gameId, userId)
+    ) {
       throw new httpErrors.Forbidden("You don't have access to this game's replay")
     }
 

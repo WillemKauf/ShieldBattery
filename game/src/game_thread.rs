@@ -171,6 +171,8 @@ pub enum GameThreadMessage {
     /// The viewer of a replay asked to take control of one of its players from where it is; the
     /// app starts that game in place of the replay.
     TakeControl(crate::app_messages::TakeControl),
+    /// Something about how the replay is playing, for the app to share with others watching it.
+    ReplayPlayback(crate::app_messages::ReplayPlaybackReport),
     /// Current minimap color/terrain toggle values, read once when the game loop ends so they can
     /// be persisted to settings. Either field is `None` if its game global wasn't located.
     MinimapSettings {

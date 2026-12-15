@@ -113,6 +113,8 @@ pub enum GameStateMessage {
     /// The app couldn't save a block or unblock made with an in-game chat command.
     BlockRequestFailed(BlockRequestFailed),
     ReportResult(crate::app_messages::ReportResult),
+    /// How the others watching the replay with this one have it playing.
+    ReplaySync(crate::app_messages::ReplaySyncTarget),
     SetServerConfig(ServerConfig),
     SetupGame(Box<GameSetupInfo>),
     /// The fully-known joined-player set, built directly from the session roster + slot layout.
@@ -926,6 +928,7 @@ impl GameState {
             BlockRequestFailed(failure) => {
                 get_bw().block_request_failed(&failure);
             }
+            ReplaySync(target) => crate::replay_sync::set_target(target),
             ReportResult(result) => {
                 get_bw().report_result(&result);
             }
@@ -1208,7 +1211,7 @@ impl GameState {
         match message {
             WindowMove(..) | WindowShown => (),
             ReplaySaved(..) => (),
-            SetUserBlocked { .. } | ReportPlayer(..) | TakeControl(..) => (),
+            SetUserBlocked { .. } | ReportPlayer(..) | TakeControl(..) | ReplayPlayback(..) => (),
             MinimapSettings {
                 color_mode,
                 terrain_hidden,

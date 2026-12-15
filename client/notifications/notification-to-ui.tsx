@@ -21,6 +21,7 @@ import { LobbyInviteNotificationUi } from '../lobbies/lobby-invite-notification-
 import { logger } from '../logging/logger'
 import { MatchmakingBanNotificationUi } from '../matchmaking/matchmaking-ban-notification-ui'
 import { PolicyUpdateNotificationUi } from '../policies/policy-update-notification-ui'
+import { ReplayWatchInviteNotificationUi } from '../replays/replay-watch-invite-notification-ui'
 import { RulesUpdateNotificationUi } from '../rules/rules-update-notification-ui'
 import {
   FriendRequestNotificationUi,
@@ -53,6 +54,7 @@ export function notificationHasUi(notification: SbNotification) {
     case NotificationType.MatchmakingBan:
     case NotificationType.LobbyInvite:
     case NotificationType.BattleNetLaunchFailed:
+    case NotificationType.ReplayWatchInvite:
       return true
     case NotificationType.PartyInvite:
       return false
@@ -238,6 +240,17 @@ export function NotificationUi({ notification, showDivider, ref }: NotificationU
           read={notification.read}
           from={notification.from}
           lobbyId={notification.lobbyId}
+        />
+      )
+    case NotificationType.ReplayWatchInvite:
+      return (
+        <ReplayWatchInviteNotificationUi
+          ref={ref}
+          notificationId={notification.id}
+          showDivider={showDivider}
+          read={notification.read}
+          from={notification.from}
+          sessionId={notification.sessionId}
         />
       )
     case NotificationType.BattleNetLaunchFailed:

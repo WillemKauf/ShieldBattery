@@ -5,6 +5,8 @@ import { MaterialIcon } from '../icons/material/material-icon'
 import { Divider } from '../material/menu/divider'
 import { MenuItem } from '../material/menu/item'
 import { MenuList } from '../material/menu/menu'
+import { useAppDispatch } from '../redux-hooks'
+import { watchReplayTogether } from '../replays/replay-watch'
 import { navigateToGameResults, recordReplayView } from './action-creators'
 import { useGameReplayActions } from './use-game-replay-actions'
 
@@ -28,6 +30,7 @@ export function GameContextMenuContent({
   onOpenSaveMenu: (event: React.MouseEvent | KeyboardEvent) => void
 }) {
   const { t } = useTranslation()
+  const dispatch = useAppDispatch()
   const { replayInfo, onWatchReplay, isStartingReplay } = useGameReplayActions(game.id)
 
   // Built as a flat array (rather than a conditional fragment) so every item stays a direct
@@ -56,6 +59,15 @@ export function GameContextMenuContent({
         onClick={() => {
           onDismiss()
           onWatchReplay()
+        }}
+      />,
+      <MenuItem
+        key='watch-together'
+        icon={<MaterialIcon icon='live_tv' />}
+        text={t('replays.library.watchTogether', 'Watch together')}
+        onClick={() => {
+          onDismiss()
+          dispatch(watchReplayTogether(game.id))
         }}
       />,
       <MenuItem

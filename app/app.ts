@@ -1009,6 +1009,9 @@ function setupIpc(localSettings: LocalSettingsManager, scrSettings: ScrSettingsM
     .on('takeControl', (gameId, request) => {
       TypedIpcSender.from(mainWindow?.webContents).send('activeGameTakeControl', gameId, request)
     })
+    .on('replayPlayback', (gameId, report) => {
+      TypedIpcSender.from(mainWindow?.webContents).send('activeGameReplayPlayback', gameId, report)
+    })
 
   app.on('will-quit', () => activeGameManager.quitWatchOnlyGamesOnAppExit())
 
@@ -1037,6 +1040,9 @@ function setupIpc(localSettings: LocalSettingsManager, scrSettings: ScrSettingsM
   )
   ipcMain.handle('activeGameReportResult', (event, gameId, result) =>
     activeGameManager.reportResult(gameId, result),
+  )
+  ipcMain.handle('activeGameReplaySync', (event, gameId, target) =>
+    activeGameManager.replaySync(gameId, target),
   )
   if (isDev) {
     // Dev-only handlers: a release game build doesn't implement the underlying commands anyway,

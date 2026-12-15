@@ -13,6 +13,7 @@ const NOTIFICATION_SOUNDS: Partial<Record<NotificationType, AvailableSound>> = {
 const ELECTRON_ONLY_NOTIFICATION_TYPES: ReadonlySet<NotificationType> = new Set([
   NotificationType.PartyInvite,
   NotificationType.LobbyInvite,
+  NotificationType.ReplayWatchInvite,
 ])
 
 /**

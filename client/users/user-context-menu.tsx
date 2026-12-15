@@ -1,3 +1,4 @@
+import { useAtomValue } from 'jotai'
 import * as React from 'react'
 import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +21,7 @@ import { Popover, PopoverProps } from '../material/popover'
 import { useIsNavigationAvailable } from '../navigation/navigation-available'
 import { useNavigationTracker } from '../navigation/navigation-tracker'
 import { useAppDispatch, useAppSelector } from '../redux-hooks'
+import { inviteToReplayWatch, replayWatchAtom } from '../replays/replay-watch'
 import { useSnackbarController } from '../snackbars/snackbar-overlay'
 import {
   acceptFriendRequest,
@@ -193,6 +195,7 @@ function ConnectedUserContextMenuContents({
   const currentActivity = useCurrentActivity()
   const isInCurrentLobby = useAppSelector(s => getLobbyPlayers(s.lobby.info).includes(userId))
   const joinFriendLobby = useJoinFriendLobby(userId)
+  const replayWatch = useAtomValue(replayWatchAtom)
 
   const relationshipKind = useAppSelector(s => {
     if (s.relationships.friends.has(userId)) {
@@ -305,6 +308,47 @@ function ConnectedUserContextMenuContents({
                   onError: err => {
                     logger.error(`Error inviting ${user!.id} to lobby: ${err}`)
                     snackbarController.showSnackbar(lobbyInviteErrorMessage(err, t))
+                  },
+                }),
+              )
+              onDismiss()
+            }}
+          />,
+        )
+      }
+
+      if (
+        replayWatch &&
+        !replayWatch.session.members.includes(userId) &&
+        relationshipKind !== UserRelationshipKind.Block
+      ) {
+        appendToMultimap(
+          items,
+          MenuItemCategory.General,
+          <MenuItem
+            key='invite-to-replay-watch'
+            text={t('users.contextMenu.inviteToReplayWatch', 'Invite to watch replay')}
+            onClick={() => {
+              dispatch(
+                inviteToReplayWatch(user!.id, {
+                  onSuccess: () => {
+                    snackbarController.showSnackbar(
+                      t(
+                        'users.contextMenu.inviteToReplayWatchSuccess',
+                        'Invited {{user}} to watch the replay.',
+                        { user: user!.name },
+                      ),
+                    )
+                  },
+                  onError: err => {
+                    logger.error(`Error inviting ${user!.id} to watch a replay: ${err}`)
+                    snackbarController.showSnackbar(
+                      t(
+                        'users.contextMenu.inviteToReplayWatchError',
+                        "Couldn't invite {{user}} to watch the replay.",
+                        { user: user!.name },
+                      ),
+                    )
                   },
                 }),
               )

@@ -460,6 +460,40 @@ pub struct TakeControl {
     pub look_at: MapPoint,
 }
 
+/// What a report of replay playback is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ReplayPlaybackKind {
+    /// Playing, pausing or a speed change.
+    Change,
+    Seek,
+    /// Where the replay is, reported regularly.
+    Position,
+}
+
+/// How a replay is playing, as the game reports it to the app.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplayPlaybackReport {
+    pub kind: ReplayPlaybackKind,
+    /// The frame the replay is at, or the one a seek goes to.
+    pub frame: u32,
+    pub paused: bool,
+    pub speed_index: u32,
+    pub multiplier: u32,
+}
+
+/// How others watching the same replay have it playing, for this one to match.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplaySyncTarget {
+    pub kind: ReplayPlaybackKind,
+    pub frame: u32,
+    pub paused: bool,
+    pub speed_index: u32,
+    pub multiplier: u32,
+}
+
 /// A point on the map, in pixels.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct MapPoint {
